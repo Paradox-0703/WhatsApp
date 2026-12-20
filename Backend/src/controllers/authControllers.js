@@ -69,13 +69,14 @@ const registerUser = async (req, res) => {
             email: user.email
         })
     } catch (error) {
+        console.error('Registration error:', error);
         if (error.code === 11000) {
             return res.status(409).json({
                 message: 'Email already registered'
             })
         }
-        res.status(500).json({
-            message: 'server error'
+        res.status(503).json({
+            message: 'Could not send verification email. Please try again later.'
         })
     }
 }

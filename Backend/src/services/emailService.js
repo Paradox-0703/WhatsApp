@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
 const VERIFICATION_TOKEN_LIFETIME_MS = 60 * 60 * 1000;
 
@@ -25,12 +25,9 @@ const hashVerificationToken = (token) => (
     crypto.createHash('sha256').update(token).digest('hex')
 );
 
-const getTransporter = () => {
+const getResendClient = () => {
     const requiredSettings = [
-        'SMTP_HOST',
-        'SMTP_PORT',
-        'SMTP_USER',
-        'SMTP_PASS',
+        'RESEND_API_KEY',
         'MAIL_FROM',
         'FRONTEND_URL'
     ];
@@ -41,26 +38,18 @@ const getTransporter = () => {
         throw new Error(`Email verification is not configured: ${missingSetting} is missing`);
     }
 
-    return nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: Number(process.env.SMTP_PORT),
-        secure: process.env.SMTP_SECURE === 'true',
-        auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS
-        }
-    });
+    return new Resend(process.env.RESEND_API_KEY);
 };
 
 const sendVerificationEmail = async ({ email, username, token }) => {
     const verificationUrl = new URL('/verify-email', process.env.FRONTEND_URL);
     verificationUrl.searchParams.set('token', token);
 
-    const transporter = getTransporter();
+    const resend = getResendClient();
 
-    await transporter.sendMail({
+    const { error } = await resend.emails.send({
         from: process.env.MAIL_FROM,
-        to: email,
+        to: [email],
         subject: 'Verify your Chat App email address',
         text: `Hi ${username}, verify your email by opening this link: ${verificationUrl.toString()}\n\nThis link expires in one hour.`,
         html: `
@@ -70,6 +59,10 @@ const sendVerificationEmail = async ({ email, username, token }) => {
             <p>This link expires in one hour.</p>
         `
     });
+
+    if (error) {
+        throw new Error(error.message || 'Resend could not send the verification email');
+    }
 };
 
 module.exports = {
