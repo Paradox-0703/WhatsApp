@@ -35,6 +35,18 @@ const userSchema = new mongoose.Schema({
         default: false
     },
 
+    emailVerificationToken: {
+        type: String,
+        select: false,
+        default: null
+    },
+
+    emailVerificationExpires: {
+        type: Date,
+        select: false,
+        default: null
+    },
+
     isOnline: {
         type: Boolean,
         default: false

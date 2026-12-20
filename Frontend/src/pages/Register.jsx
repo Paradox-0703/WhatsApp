@@ -28,10 +28,10 @@ const Register = () => {
         setLoading(true);
 
         try {
-            await api.post('/auth/register', formData);
+            const response = await api.post('/auth/register', formData);
+            const email = response.data.email || formData.email;
 
-            alert('Registration successful! Please log in.');
-            navigate('/login');
+            navigate(`/verify-email?email=${encodeURIComponent(email)}`);
 
         } catch (err) {
             setError(

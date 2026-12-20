@@ -1,6 +1,25 @@
 const User = require('../models/User')
 const bcrypt = require('bcrypt')
 const jwt = require('jsonwebtoken')
+const {
+    createVerificationToken,
+    hashVerificationToken,
+    sendVerificationEmail
+} = require('../services/emailService');
+
+const sendNewVerificationEmail = async (user) => {
+    const { token, tokenHash, expiresAt } = createVerificationToken();
+
+    user.emailVerificationToken = tokenHash;
+    user.emailVerificationExpires = expiresAt;
+    await user.save();
+
+    await sendVerificationEmail({
+        email: user.email,
+        username: user.username,
+        token
+    });
+};
 
 const registerUser = async (req, res) => {
     try {
@@ -12,13 +31,25 @@ const registerUser = async (req, res) => {
                 message: 'All fields are required'
             })
         }
+        const normalizedEmail = email.toLowerCase().trim();
+
         // checking existing mails
         const existingUser = await User.findOne({
-            email: email.toLowerCase().trim()
+            email: normalizedEmail
         })
         if (existingUser) {
+            if (!existingUser.isVerified) {
+                await sendNewVerificationEmail(existingUser);
+
+                return res.status(201).json({
+                    message: 'A new verification email has been sent. Please verify your email to activate your account.',
+                    needsVerification: true,
+                    email: existingUser.email
+                });
+            }
+
             return res.status(409).json({
-                message: 'email already exist'
+                message: 'Email already exists'
             })
         }
         // hashshing pass
@@ -26,16 +57,16 @@ const registerUser = async (req, res) => {
         // creating user
         const user = await User.create({
             username,
-            email,
+            email: normalizedEmail,
             password: hashedPassword
         })
+
+        await sendNewVerificationEmail(user);
+
         res.status(201).json({
-            message: 'registration successfull',
-            user: {
-                id: user._id,
-                username: user.username,
-                email: user.email
-            }
+            message: 'Registration successful. Check your email to verify your account.',
+            needsVerification: true,
+            email: user.email
         })
     } catch (error) {
         if (error.code === 11000) {
@@ -48,6 +79,65 @@ const registerUser = async (req, res) => {
         })
     }
 }
+
+const verifyEmail = async (req, res) => {
+    try {
+        const { token } = req.body;
+
+        if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) {
+            return res.status(400).json({ message: 'Invalid verification link' });
+        }
+
+        const user = await User.findOne({
+            emailVerificationToken: hashVerificationToken(token),
+            emailVerificationExpires: { $gt: new Date() }
+        }).select('+emailVerificationToken +emailVerificationExpires');
+
+        if (!user) {
+            return res.status(400).json({
+                message: 'This verification link is invalid or has expired. Request a new one below.'
+            });
+        }
+
+        user.isVerified = true;
+        user.emailVerificationToken = null;
+        user.emailVerificationExpires = null;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Email verified successfully. You can now log in.'
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Could not verify email' });
+    }
+};
+
+const resendVerificationEmail = async (req, res) => {
+    try {
+        const { email } = req.body;
+        const normalizedEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
+
+        if (!normalizedEmail) {
+            return res.status(400).json({ message: 'Email is required' });
+        }
+
+        const user = await User.findOne({ email: normalizedEmail });
+
+        if (user && !user.isVerified) {
+            await sendNewVerificationEmail(user);
+        }
+
+        res.status(200).json({
+            message: 'If that email belongs to an unverified account, a verification link has been sent.'
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(503).json({ message: 'Could not send verification email. Please try again later.' });
+    }
+};
+
 const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
@@ -72,6 +162,13 @@ const loginUser = async (req, res) => {
                 message: 'Invalid email or password'
             })
         }
+        if (!user.isVerified) {
+            return res.status(403).json({
+                message: 'Please verify your email before logging in.',
+                needsVerification: true,
+                email: user.email
+            });
+        }
         // generate JWT
         const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' })
         res.status(200).json({
@@ -91,4 +188,9 @@ const loginUser = async (req, res) => {
     }
 }
 
-module.exports = { registerUser,loginUser };
+module.exports = {
+    registerUser,
+    loginUser,
+    verifyEmail,
+    resendVerificationEmail
+};

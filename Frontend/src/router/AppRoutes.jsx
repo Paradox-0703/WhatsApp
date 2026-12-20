@@ -7,6 +7,7 @@ import useAuth from '../hooks/useAuth';
 import Chat from '../pages/Chat';
 import Profile from '../pages/Profile';
 import Friends from '../pages/Friends';
+import VerifyEmail from '../pages/VerifyEmail';
 
 const AppRoutes = () => {
     const { isAuthenticated } = useAuth();
@@ -40,6 +41,8 @@ const AppRoutes = () => {
                         : <Register />
                 }
             />
+
+            <Route path="/verify-email" element={<VerifyEmail />} />
 
             <Route
                 path="/chat"

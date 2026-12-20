@@ -13,6 +13,7 @@ const Login = () => {
     });
 
     const [error, setError] = useState('');
+    const [verificationEmail, setVerificationEmail] = useState('');
     const [loading, setLoading] = useState(false);
 
     const handleChange = (e) => {
@@ -26,6 +27,7 @@ const Login = () => {
         e.preventDefault();
 
         setError('');
+        setVerificationEmail('');
         setLoading(true);
 
         try {
@@ -38,6 +40,9 @@ const Login = () => {
             navigate('/chat');
 
         } catch (err) {
+            if (err.response?.data?.needsVerification) {
+                setVerificationEmail(err.response.data.email || formData.email);
+            }
             setError(
                 err.response?.data?.message ||
                 'Login failed. Please try again.'
@@ -138,12 +143,20 @@ const Login = () => {
                         </div>
 
                         {error && (
-                            <p
+                            <div
                                 role="alert"
                                 className="rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-300"
                             >
-                                {error}
-                            </p>
+                                <p>{error}</p>
+                                {verificationEmail && (
+                                    <Link
+                                        to={`/verify-email?email=${encodeURIComponent(verificationEmail)}`}
+                                        className="mt-2 inline-block font-semibold text-indigo-300 hover:text-indigo-200"
+                                    >
+                                        Verify or resend email
+                                    </Link>
+                                )}
+                            </div>
                         )}
 
                         <button
