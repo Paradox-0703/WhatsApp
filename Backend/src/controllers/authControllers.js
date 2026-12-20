@@ -7,6 +7,19 @@ const {
     sendVerificationEmail
 } = require('../services/emailService');
 
+const buildAuthPayload = (user) => ({
+    token: jwt.sign(
+        { userId: user._id },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    ),
+    user: {
+        id: user._id,
+        username: user.username,
+        email: user.email
+    }
+});
+
 const sendNewVerificationEmail = async (user) => {
     const { token, tokenHash, expiresAt } = createVerificationToken();
 
@@ -107,7 +120,8 @@ const verifyEmail = async (req, res) => {
 
         res.status(200).json({
             success: true,
-            message: 'Email verified successfully. You can now log in.'
+            message: 'Email verified successfully. Redirecting to chat...',
+            ...buildAuthPayload(user)
         });
     } catch (error) {
         console.error(error);
@@ -170,16 +184,9 @@ const loginUser = async (req, res) => {
                 email: user.email
             });
         }
-        // generate JWT
-        const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' })
         res.status(200).json({
             message: 'Login successful',
-            token,
-            user: {
-                id: user._id,
-                username: user.username,
-                email: user.email
-            }
+            ...buildAuthPayload(user)
         });
     } catch (error) {
         console.error(error);

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import useAuth from '../hooks/useAuth';
 
 const VerifyEmail = () => {
+    const navigate = useNavigate();
+    const { login } = useAuth();
     const [searchParams] = useSearchParams();
     const token = searchParams.get('token');
     const initialEmail = searchParams.get('email') || '';
@@ -27,8 +30,15 @@ const VerifyEmail = () => {
 
             try {
                 const response = await api.post('/auth/verify-email', { token });
+                const { token: jwtToken, user } = response.data;
+
                 setVerificationState('verified');
                 setMessage(response.data.message);
+
+                if (jwtToken && user) {
+                    login(user, jwtToken);
+                    navigate('/chat', { replace: true });
+                }
             } catch (error) {
                 setVerificationState('failed');
                 setMessage(
@@ -39,7 +49,7 @@ const VerifyEmail = () => {
         };
 
         verifyToken();
-    }, [token]);
+    }, [token, login, navigate]);
 
     const handleResend = async (event) => {
         event.preventDefault();
@@ -86,8 +96,8 @@ const VerifyEmail = () => {
                 {verificationState === 'verified' && (
                     <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
                         <p>{message}</p>
-                        <Link to="/login" className="mt-3 inline-block font-semibold text-emerald-300 hover:text-emerald-200">
-                            Go to login
+                        <Link to="/chat" className="mt-3 inline-block font-semibold text-emerald-300 hover:text-emerald-200">
+                            Go to chat
                         </Link>
                     </div>
                 )}
