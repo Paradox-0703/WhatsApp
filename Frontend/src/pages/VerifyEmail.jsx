@@ -83,7 +83,7 @@ const VerifyEmail = () => {
                     <p className="mt-2 text-sm text-slate-400">
                         {verificationState === 'verified'
                             ? 'Your account is ready to use.'
-                            : 'Open the verification link sent to your inbox.'}
+                            : 'Open the verification link sent to your inbox within 5 minutes.'}
                     </p>
                 </div>
 

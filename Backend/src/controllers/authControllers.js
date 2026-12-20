@@ -49,21 +49,29 @@ const registerUser = async (req, res) => {
         // checking existing mails
         const existingUser = await User.findOne({
             email: normalizedEmail
-        })
+        }).select('+emailVerificationExpires');
         if (existingUser) {
             if (!existingUser.isVerified) {
-                await sendNewVerificationEmail(existingUser);
+                const isExpired =
+                    !existingUser.emailVerificationExpires ||
+                    existingUser.emailVerificationExpires <= new Date();
 
-                return res.status(201).json({
-                    message: 'A new verification email has been sent. Please verify your email to activate your account.',
-                    needsVerification: true,
-                    email: existingUser.email
+                if (isExpired) {
+                    await User.deleteOne({ _id: existingUser._id, isVerified: false });
+                } else {
+                    await sendNewVerificationEmail(existingUser);
+
+                    return res.status(201).json({
+                        message: 'A new verification email has been sent. Please verify your email within 5 minutes to activate your account.',
+                        needsVerification: true,
+                        email: existingUser.email
+                    });
+                }
+            } else {
+                return res.status(409).json({
+                    message: 'Email already exists'
                 });
             }
-
-            return res.status(409).json({
-                message: 'Email already exists'
-            })
         }
         // hashshing pass
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -77,7 +85,7 @@ const registerUser = async (req, res) => {
         await sendNewVerificationEmail(user);
 
         res.status(201).json({
-            message: 'Registration successful. Check your email to verify your account.',
+            message: 'Registration successful. Check your email and verify your account within 5 minutes.',
             needsVerification: true,
             email: user.email
         })
@@ -109,7 +117,7 @@ const verifyEmail = async (req, res) => {
 
         if (!user) {
             return res.status(400).json({
-                message: 'This verification link is invalid or has expired. Request a new one below.'
+                message: 'This verification link is invalid or has expired. Unverified accounts are removed after 5 minutes, so please register again.'
             });
         }
 
@@ -138,10 +146,18 @@ const resendVerificationEmail = async (req, res) => {
             return res.status(400).json({ message: 'Email is required' });
         }
 
-        const user = await User.findOne({ email: normalizedEmail });
+        const user = await User.findOne({ email: normalizedEmail }).select('+emailVerificationExpires');
 
         if (user && !user.isVerified) {
-            await sendNewVerificationEmail(user);
+            const isExpired =
+                !user.emailVerificationExpires ||
+                user.emailVerificationExpires <= new Date();
+
+            if (isExpired) {
+                await User.deleteOne({ _id: user._id, isVerified: false });
+            } else {
+                await sendNewVerificationEmail(user);
+            }
         }
 
         res.status(200).json({
@@ -164,7 +180,7 @@ const loginUser = async (req, res) => {
         // finding user
         const user = await User.findOne({
             email: email.toLowerCase().trim()
-        }).select('+password')
+        }).select('+password +emailVerificationExpires');
         if (!user) {
             return res.status(401).json({
                 message: 'Invalid email or password'
@@ -178,6 +194,17 @@ const loginUser = async (req, res) => {
             })
         }
         if (!user.isVerified) {
+            const isExpired =
+                !user.emailVerificationExpires ||
+                user.emailVerificationExpires <= new Date();
+
+            if (isExpired) {
+                await User.deleteOne({ _id: user._id, isVerified: false });
+                return res.status(401).json({
+                    message: 'Your verification window expired and your account was removed. Please register again.'
+                });
+            }
+
             return res.status(403).json({
                 message: 'Please verify your email before logging in.',
                 needsVerification: true,

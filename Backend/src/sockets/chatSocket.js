@@ -89,7 +89,7 @@ const initializeSocket = (server) => {
                     });
                 }
 
-                const receiver = await User.findById(receiverId);
+                const receiver = await User.findOne({ _id: receiverId, isVerified: true });
 
                 if (!receiver) {
                     return callback?.({

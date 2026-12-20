@@ -22,7 +22,7 @@ const sendMessage = async (req, res) => {
             });
         }
 
-        const receiver = await User.findById(receiverId);
+        const receiver = await User.findOne({ _id: receiverId, isVerified: true });
 
         if (!receiver) {
             return res.status(404).json({

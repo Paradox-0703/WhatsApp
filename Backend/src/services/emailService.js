@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 
-const VERIFICATION_TOKEN_LIFETIME_MS = 60 * 60 * 1000;
+const VERIFICATION_TOKEN_LIFETIME_MS = 5 * 60 * 1000;
 
 const escapeHtml = (value) => value.replace(/[&<>'"]/g, (character) => ({
     '&': '&amp;',
@@ -64,12 +64,12 @@ const sendVerificationEmail = async ({ email, username, token }) => {
             sender,
             to: [{ email, name: username }],
             subject: 'Verify your Chat App email address',
-            textContent: `Hi ${username}, verify your email by opening this link: ${verificationUrl.toString()}\n\nThis link expires in one hour.`,
+            textContent: `Hi ${username}, verify your email by opening this link: ${verificationUrl.toString()}\n\nThis link expires in 5 minutes. Unverified accounts are deleted after 5 minutes.`,
             htmlContent: `
             <p>Hi ${escapeHtml(username)},</p>
             <p>Welcome to Chat App. Confirm your email address to activate your account.</p>
             <p><a href="${verificationUrl.toString()}">Verify email address</a></p>
-            <p>This link expires in one hour.</p>
+            <p>This link expires in 5 minutes. Unverified accounts are deleted after 5 minutes.</p>
         `
         })
     });

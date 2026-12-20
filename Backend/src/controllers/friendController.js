@@ -17,16 +17,18 @@ const getFriends = async (req, res) => {
                 { recipient: req.user }
             ]
         })
-            .populate('sender', USER_FIELDS)
-            .populate('recipient', USER_FIELDS)
+            .populate({ path: 'sender', select: USER_FIELDS, match: { isVerified: true } })
+            .populate({ path: 'recipient', select: USER_FIELDS, match: { isVerified: true } })
             .sort({ updatedAt: -1 });
 
-        const friends = relationships.map((relationship) => {
-            const senderId = relationship.sender._id.toString();
-            return senderId === req.user.toString()
-                ? relationship.recipient
-                : relationship.sender;
-        });
+        const friends = relationships
+            .filter((relationship) => relationship.sender && relationship.recipient)
+            .map((relationship) => {
+                const senderId = relationship.sender._id.toString();
+                return senderId === req.user.toString()
+                    ? relationship.recipient
+                    : relationship.sender;
+            });
 
         res.status(200).json({
             success: true,
@@ -50,6 +52,7 @@ const searchUsers = async (req, res) => {
         const regex = new RegExp(escapeRegex(query), 'i');
         const users = await User.find({
             _id: { $ne: req.user },
+            isVerified: true,
             $or: [
                 { username: regex },
                 { email: regex }
@@ -131,7 +134,7 @@ const sendFriendRequest = async (req, res) => {
             return res.status(400).json({ message: 'You cannot add yourself' });
         }
 
-        const recipient = await User.findById(userId).select('_id');
+        const recipient = await User.findOne({ _id: userId, isVerified: true }).select('_id');
 
         if (!recipient) {
             return res.status(404).json({ message: 'User not found' });

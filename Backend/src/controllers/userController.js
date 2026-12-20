@@ -23,7 +23,8 @@ const getProfile = async (req, res) => {
 const getAllUsers = async (req, res) => {
     try {
         const users = await User.find({
-            _id: { $ne: req.user }
+            _id: { $ne: req.user },
+            isVerified: true
         }).select('username email profilePicture isOnline lastSeen');
 
         res.status(200).json({
